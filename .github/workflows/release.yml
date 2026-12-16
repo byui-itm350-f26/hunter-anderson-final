@@ -103,10 +103,14 @@ jobs:
               --instance-ids "$INSTANCE_ID" \
               --include-all-instances || true
 
-            aws ec2 get-console-output \
+                        aws ec2 get-console-output \
               --instance-id "$INSTANCE_ID" \
-              --latest \
               --output text || true
+
+            aws cloudtrail lookup-events \
+              --lookup-attributes AttributeKey=ResourceName,AttributeValue="$INSTANCE_ID" \
+              --max-results 10 \
+              --output json || true
           else
             echo "No EC2 instance found in Terraform state."
           fi
