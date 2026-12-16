@@ -1,18 +1,31 @@
-# Signal — Make progress visible
+# Forge
 
-A small, responsive goal dashboard built for the ITM350 DevOps final. Node.js 22, Express, Vue 3, Bootstrap 5, Docker, GitHub Actions and Terraform. The server seeds four example goals and supports creating, completing, reopening, filtering and deleting them. **Demo only:** data is shared by visitors and stored in memory; restarting the container or releasing a new version resets it. Do not enter sensitive information. No authentication or HTTPS is provided.
+Forge is a shared product workspace built with Node.js 22, Express 4 and Vue 3. Express serves the UI and local Vue runtime directly. No frontend build, database, accounts or external services are required.
+
+## Explore Orbit
+
+The demo starts with 16 issues for Orbit, a fictional collaborative document editor.
+
+- Drag cards across four board columns or open an issue and change its status. Use the plus button in a column to create an issue there.
+- Search by title, ID, description, label or assignee. Filter tasks and sort the list by priority, status or deadline.
+- Check the dashboard for completion, distributions, upcoming deadlines and recent edits. The roadmap groups tasks by due month and keeps undated tasks under Unscheduled. Deadline comparisons use UTC days.
+- Enable RICE in the task editor to estimate priority. Forge ranks tasks by reach × impact × (confidence percent / 100) / effort. For example, 100 users × 2 impact × 75% / 3 person-months gives 50. Unscored tasks appear last.
+
+**Demo only.** Everyone shares one in-memory workspace. Refresh to see other visitors’ changes. Reset demo data replaces tasks and clears activity for everyone after confirmation. Restarting or redeploying also restores the sample data. There is no authentication or HTTPS. Avoid sensitive information.
 
 ## Local development
 
-Install Node.js 22, then run:
+From the directory containing package.json, use Node.js 22 and run
 
 ```sh
-npm install
+npm ci
 npm test
 npm start
 ```
 
-Open http://localhost:8080. Commit the generated `package-lock.json` before opening the PR for repeatable builds. The project supports `npm ci` when the lockfile exists.
+Open http://localhost:8080. GET /health returns {"status":"ok"}. Run npm run test:unit or npm run test:integration for individual suites.
+
+The existing deployment retains its Signal resource names. To run the container locally
 
 ```sh
 docker build -t signal:local .
@@ -27,7 +40,7 @@ docker run --rm -p 8080:8080 signal:local
 4. Add repository **variable** `TF_STATE_BUCKET` with a globally unique lowercase S3 bucket name (e.g. `hunter-anderson-signal-tfstate-<unique-suffix>`). The release creates and secures it using AWS CLI. Use the same bucket for every deployment.
 5. Push project to a feature branch and open a PR to `main`. The Build workflow checks unit/integration tests, Terraform validation and Docker container health. Have a teammate review the PR if possible. Merge only when checks pass. On main push Build also publishes `YOUR_DOCKERHUB_USERNAME/signal-final:<full-commit-sha>`.
 6. The Release workflow runs automatically after a successful main push Build. It bootstraps S3 state, runs Terraform plan/apply and waits for the public EC2 application to pass its health check. Open Actions > Release > latest successful run > Summary to find the live URL. The URL may change on subsequent releases because the instance is replaced to install the new immutable image. Use the newest successful URL.
-7. Visit the URL, create and complete a test goal, and take a screenshot. Submit the EC2 URL, screenshot, GitHub repository URL and Docker Hub repository URL.
+7. Visit the URL, create and complete a test task, and take a screenshot. Submit the EC2 URL, screenshot, GitHub repository URL and Docker Hub repository URL.
 
 ### Example Git commands (PowerShell or Git Bash)
 
@@ -59,7 +72,7 @@ EC2, EBS, public IPv4, S3 and networking can incur charges. Keep the application
 ### Assignment submission
 
 - EC2 URL: from successful Release summary
-- Screenshot: browser displaying Signal on that EC2 URL
+- Screenshot: browser displaying Forge on that EC2 URL
 - Code: https://github.com/byui-itm350-f26/hunter-anderson-final
 - Docker Hub: https://hub.docker.com/r/YOUR_DOCKERHUB_USERNAME/signal-final
 

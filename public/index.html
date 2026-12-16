@@ -1,1 +1,136 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Signal — Make progress visible</title><link rel="stylesheet" href="/vendor/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/style.css"><script defer src="/vendor/vue/vue.global.prod.js"></script><script defer src="/app.js"></script></head><body><div id="app" v-cloak><aside><div class="brand"><span class="logo">↗</span> signal<span class="dot">.</span></div><small>YOUR WORKSPACE</small><a class="nav-active" href="#overview">◫ &nbsp; Overview</a><a href="#goals">◎ &nbsp; My goals</a><div class="aside-bottom"><span class="dot">●</span> Personal workspace<p>Small steps. Real progress.</p></div></aside><main id="overview"><header><span>WORKSPACE / OVERVIEW</span><span class="live">● &nbsp; LIVE DASHBOARD</span></header><section class="hero"><div><div class="eyebrow">THE DAILY SIGNAL</div><h1>Make progress<br>visible<span class="dot">.</span></h1><p>Build momentum, one small win at a time.</p></div><div class="ring" :style="{'--progress': stats.percent + '%'}"><div><strong>{{stats.percent}}%</strong><small>COMPLETE</small></div></div></section><section class="metrics"><article><small>TOTAL GOALS</small><strong>{{stats.total}}</strong><span>All your intentions</span></article><article><small>IN PROGRESS</small><strong>{{stats.active}}</strong><span>Keep showing up</span></article><article><small>COMPLETED</small><strong class="dot">{{stats.completed}}</strong><span>Small wins add up</span></article></section><section id="goals" class="panel"><div class="section-heading"><div><div class="eyebrow">YOUR NEXT MOVE</div><h2>My goals</h2></div><div class="filters"><button v-for="f in ['All','Active','Completed']" :class="{selected:filter===f}" @click="filter=f">{{f}}</button></div></div><form @submit.prevent="add" class="goal-form"><input v-model="title" maxlength="100" required placeholder="What do you want to accomplish?" aria-label="Goal title"><select v-model="category" aria-label="Category"><option v-for="c in categories">{{c}}</option></select><button class="primary" :disabled="busy">+ Add goal</button></form><p v-if="error" role="alert" class="error">{{error}}</p><p v-if="!filtered.length" class="empty">Nothing here yet. Make your next move.</p><article class="goal" v-for="g in filtered" :key="g.id"><button class="check" :class="{done:g.completed}" @click="toggle(g)" :aria-label="g.completed?'Reopen '+g.title:'Complete '+g.title" :disabled="busy">{{g.completed?'✓':''}}</button><div class="goal-name" :class="{finished:g.completed}">{{g.title}}</div><span class="tag" :data-category="g.category">{{g.category}}</span><button class="remove" @click="remove(g)" :disabled="busy" :aria-label="'Delete '+g.title">×</button></article></section><footer>SIGNAL / BUILT FOR MOMENTUM <span>DEVOPS • ITM350</span></footer></main></div></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forge · Product workspace</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/vendor/vue/vue.global.prod.js"></script>
+<script defer src="/model.js"></script>
+<script defer src="/app.js"></script>
+</head>
+<body>
+<div id="app" v-cloak :class="{collapsed,mobile}">
+<button v-if="mobile" class="shade" @click="mobile=false" aria-label="Close navigation"></button>
+<aside>
+  <div class="brand"><svg width="28" height="28" viewBox="0 0 28 28" fill="#a28aff"><path d="M2 24 13 4h14l-3 5H16L8 24zM11 24l6-11h6l-6 11z"/></svg><b>Forge</b></div>
+  <small>Workspace</small>
+  <button v-for="p in pages" :title="p" :class="{selected:page===p}" @click="navigate(p)">
+    <icon :name="p"/><span>{{p==='RICE'?'RICE scoring':p}}</span>
+  </button>
+  <small>Labels</small>
+  <button v-for="l in labels" :title="l" :class="{chosen:filters.label===l}" @click="navigate('Board',filters.label===l?'':l)">
+    <i :data-label="l"></i><span>{{l}}</span><em>{{tasks.filter(t=>t.label===l).length}}</em>
+  </button>
+  <button class="reset" title="Reset demo data" @click="reset"><icon name="reset"/><span>Reset demo data</span></button>
+  <div class="profile"><strong class="avatar">JD</strong><span>Jordan Davis<br><em>Demo workspace</em></span></div>
+</aside>
+<main @click="filtering=false">
+<header>
+  <button class="desktop" aria-label="Toggle sidebar" @click="collapsed=!collapsed"><icon name="panel"/></button>
+  <button class="phone" aria-label="Open navigation" @click="mobile=true"><icon name="panel"/></button>
+  <span class="divider"></span><icon name="cube"/> Orbit <icon name="arrow"/> <b>{{page}}</b>
+  <div class="team"><strong v-for="(name,i) in team" class="avatar" :data-person="i" :title="name">{{initials(name)}}</strong></div>
+</header>
+<section>
+<div class="heading">
+  <h1>{{page==='Board'?'Project board':page==='List'?'Task list':page==='RICE'?'RICE scoring':page}}</h1>
+  <button class="primary" @click="edit(null,filters.status||'To Do')"><icon name="plus"/>New task</button>
+</div>
+<article v-if="error && !draft" role="alert">{{error}} <button @click="run()">Retry loading</button></article>
+<template v-if="page!=='Dashboard'">
+<div class="toolbar">
+  <label class="search"><icon name="search"/><input type="search" placeholder="Search tasks..." aria-label="Search tasks" v-model="query"></label>
+  <div class="anchor" @click.stop @keydown.esc="filtering=false">
+    <button class="outline" :class="{selected:active}" @click="filtering=!filtering"><icon name="filter"/> Filter {{active||''}}</button>
+    <article class="popover" v-if="filtering">
+      <label v-for="(values,k) in options">{{k}}<select v-model="filters[k]"><option value="">All</option><option v-for="v in values">{{v}}</option></select></label>
+      <button @click="clear">Clear filters</button>
+    </article>
+  </div>
+  <button v-if="active||query" @click="clear">Clear</button>
+  <em>{{visible.length}} {{visible.length===1?'task':'tasks'}}</em>
+</div>
+<p v-if="!visible.length" class="empty">{{busy?'Loading tasks…':tasks.length?'No matching tasks. Try clearing filters.':'Create your first task to get started.'}}</p>
+</template>
+<div class="board" v-if="page==='Board'">
+  <div v-for="(s,i) in statuses" class="lane" :class="{over:over===s}" :key="s"
+    @dragover.prevent="over=s" @drop.prevent="drop(s)">
+    <div class="lanehead"><i class="status" :data-state="s"><icon v-if="i===3" name="check"/></i>{{s}}
+      <em>{{visible.filter(t=>t.status===s).length}}</em>
+      <button :aria-label="'Create in '+s" @click="edit(null,s)"><icon name="plus"/></button>
+    </div>
+    <transition-group name="issue">
+      <button class="card" v-for="t in visible.filter(t=>t.status===s)" :key="t.id" draggable="true"
+        @dragstart="dragged=t;$event.dataTransfer.setData('text/plain',t.id)" @dragend="dragged=null;over=''" @click="edit(t)">
+        <div class="line"><em>{{t.id}}</em><span :data-priority="t.priority" :title="t.priority"><icon :name="t.priority"/>{{t.priority}}</span></div>
+        <h3>{{t.title}}</h3>
+        <span class="tag" :data-label="t.label">{{t.label}}</span>
+        <div class="foot"><span :class="{late:t.dueDate && t.dueDate<today && i!==3}"><icon name="date"/>{{date(t.dueDate)}}</span>
+          <strong class="avatar" :data-person="team.indexOf(t.assignee)" :title="t.assignee||'Unassigned'">{{initials(t.assignee)}}</strong></div>
+      </button>
+    </transition-group>
+    <button class="add" @click="edit(null,s)"><icon name="plus"/>Add task</button>
+  </div>
+</div>
+<template v-else-if="page==='Dashboard'">
+  <div class="metrics"><article v-for="(n,k) in {'Total tasks':stats.total,Completed:stats.completed,'In progress':stats.inProgress,Overdue:stats.overdue}">{{k}}<h1>{{n}}</h1></article></div>
+  <article><h2>Project completion <em>{{stats.percent}}%</em></h2><progress :value="stats.percent" max="100"></progress></article>
+  <div class="grid">
+    <article v-for="field in ['status','priority']"><h2>Tasks by {{field}}</h2>
+      <div class="dist" v-for="(n,k) in stats[field]">{{k}}<progress :value="n" :max="stats.total||1"></progress>{{n}}</div>
+    </article>
+    <article><h2>Upcoming deadlines</h2><p v-if="!upcoming.length">No upcoming deadlines.</p>
+      <button class="row" v-for="t in upcoming.slice(0,6)" @click="edit(t)">{{t.title}}<em>{{date(t.dueDate)}}</em></button>
+    </article>
+    <article><h2>Recent activity</h2><p v-if="!activity.length">Create, edit or move a task to see changes here.</p>
+      <div class="row" v-for="a in activity.slice(0,6)">{{a.message}}<em :title="new Date(a.at).toLocaleString()">{{new Date(a.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}}</em></div>
+    </article>
+  </div>
+</template>
+<template v-else-if="page==='Roadmap'">
+  <article v-for="m in months"><h2>{{m.title}}<em>{{m.stats.completed}} of {{m.stats.total}} done · {{m.stats.percent}}%</em></h2>
+    <progress max="100" :value="m.stats.percent"></progress>
+    <button class="row" v-for="t in m.tasks" @click="edit(t)"><span class="tag" :data-label="t.label">{{t.label}}</span>{{t.title}}<em>{{t.status}} · {{date(t.dueDate)}}</em></button>
+  </article>
+</template>
+<template v-else>
+  <details v-if="page==='RICE'" open><summary>How RICE ranking works</summary>
+    <p>Reach (users) × impact per user × confidence (%) ÷ effort (person-months). Higher scores rank first. Open a task to add or edit estimates.</p></details>
+  <div class="tablewrap" v-if="rows.length"><table>
+    <thead><tr><th>Task</th>
+      <template v-if="page==='List'"><th v-for="k in ['priority','status','dueDate']"><button @click="order(k)">{{k==='dueDate'?'Due date':k}} {{sort===k?direction===1?'↑':'↓':'↕'}}</button></th><th>Assignee</th></template>
+      <template v-else><th v-for="k in ['Reach','Impact','Confidence','Effort','Score ↓']">{{k}}</th></template>
+    </tr></thead>
+    <tbody><tr v-for="t in rows" @click="edit(t)"><td><button><em>{{t.id}}</em>{{t.title}}</button></td>
+      <template v-if="page==='List'"><td><span :data-priority="t.priority">{{t.priority}}</span></td><td>{{t.status}}</td><td>{{date(t.dueDate)}}</td><td>{{t.assignee||'Unassigned'}}</td></template>
+      <template v-else><td v-for="k in ['reach','impact','confidence','effort']">{{t.rice?t.rice[k]+(k==='confidence'?'%':''):'—'}}</td><td>{{formatScore(t.riceScore)}}</td></template>
+    </tr></tbody>
+  </table></div>
+</template>
+</section>
+</main>
+<dialog ref="dialog" @close="draft=null" @cancel="error=''" aria-label="Task details">
+<form v-if="draft" @submit.prevent="save">
+  <h2>{{draft.id||'New task'}}<em v-if="draft.id">Created {{new Date(draft.createdAt).toLocaleDateString()}}</em>
+    <button type="button" aria-label="Close" @click="$refs.dialog.close()"><icon name="close"/></button></h2>
+  <label>Title<input autofocus required maxlength="120" v-model="draft.title" placeholder="Task title"></label>
+  <label>Description<textarea rows="3" maxlength="3000" v-model="draft.description"></textarea></label>
+  <div class="grid">
+    <label v-for="k in ['status','priority']">{{k}}<select v-model="draft[k]"><option v-for="v in options[k]">{{v}}</option></select></label>
+    <label v-for="k in ['label','assignee']">{{k}}<input :list="k" :required="k==='label'" :maxlength="k==='label'?30:50" v-model="draft[k]" placeholder="Unassigned"><datalist :id="k"><option v-for="v in options[k]" :value="v"></option></datalist></label>
+    <label>Due date<input type="date" v-model="draft.dueDate"></label>
+    <label class="toggle"><input type="checkbox" :checked="!!draft.rice" @change="toggleRice"> RICE scoring</label>
+  </div>
+  <template v-if="draft.rice">
+    <p>Reach × impact × confidence ÷ effort = {{preview}}</p>
+    <div class="grid"><label v-for="(v,k) in draft.rice">{{k}} {{k==='confidence'?'%':k==='effort'?'(person-months)':''}}
+      <input type="number" required :step="k==='reach'?1:'any'" :min="k==='reach'?1:0.000001" :max="k==='confidence'?100:null" v-model.number="draft.rice[k]"></label></div>
+  </template>
+  <p role="alert" v-if="error">{{error}}</p>
+  <footer><button v-if="draft.id" type="button" class="late" @click="remove" :disabled="busy">Delete</button>
+    <button type="button" @click="$refs.dialog.close()">Cancel</button><button class="primary" :disabled="busy">{{draft.id?'Save changes':'Create task'}}</button></footer>
+</form>
+</dialog>
+</div>
+</body></html>
