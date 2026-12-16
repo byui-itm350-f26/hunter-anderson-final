@@ -55,7 +55,7 @@ resource "aws_security_group" "web" {
 }
 resource "aws_instance" "signal" {
   ami = data.aws_ssm_parameter.ami.value
-  instance_type = "t3.micro"
+  instance_type = "t2.micro"
   subnet_id = aws_subnet.public.id
   vpc_security_group_ids = [aws_security_group.web.id]
   associate_public_ip_address = true
